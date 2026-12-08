@@ -1,15 +1,16 @@
-K4 MIDI and keyboard mapper - first install on the clean K4 test clone
+K4 MIDI and keyboard mapper - first install on the K4
 
 Connect the controller and keyboard. Boot this USB and choose SystemRescue's
 default entry. At its console, run:
 
   bash /run/archiso/bootmnt/K4-Install/start
 
-Choose each attached device by number. Verify the displayed disk and hostname
-before confirming. When the installer reports success and reboots, choose the
-internal disk or remove the installer stick during restart. This build checks
-the root partition ID of the saved K4 clone. It stops if the original system
-bridge is enabled. There is no SSH, DEVMD or key-pairing step for the owner.
+Choose each attached device by number. Review the disk list and type the target
+partition path. The installer suggests the largest available internal ext4
+partition and checks your choice read-only for K4 system files. Verify the
+hostname and type the exact INSTALL confirmation. When installation succeeds,
+boot the internal disk. The installer stops if the original system bridge is
+enabled. There is no SSH, DEVMD or key-pairing step for the owner.
 
 Updating your mappings
   Open editor.html on your computer. Open your current profile if customized,

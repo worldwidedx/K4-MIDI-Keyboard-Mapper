@@ -22,7 +22,7 @@ Control an Elecraft K4 with a CTR2-MIDI controller and a USB keyboard. CTR2-Midi
    ```
 
 3. Select the MIDI controller and keyboard by number. The installer records the selected interface in the fresh profile. MIDI permissions follow the selected controller model across USB ports. Keep the keyboard in the selected port.
-4. Read the displayed disk, partition and hostname. If they match your intended K4 disk, type the exact confirmation shown, for example `INSTALL /dev/sda4`.
+4. Review the disk list and type the target partition path. The installer suggests the largest available internal ext4 partition, excludes USB drives, and checks your choice read-only for K4 system files. Read the displayed partition and hostname. If they match your intended K4 disk, type the exact confirmation shown, for example `INSTALL /dev/sda4`.
 5. Review the completion message. The launcher displays its log path and pauses before rebooting. Boot from the internal disk. The mapper and update watcher start under the locked, unprivileged `k4user` account.
 6. With the radio receiving, tap **F5** and **F6** to zoom in and back out. The default MIDI profile uses **Extended** button mode. Enable **Extended BTN Mode** on the CTR2-MIDI itself. In knob **Mode 3**, hold **Button 6** for about two seconds and release. The assigned MIDI note is **48**, mapped to `@ANTHEM;`. The bridge checks receive status before playback. The default map also includes transmit and tune controls; use the zoom keys for a receive-only keyboard check.
 
@@ -70,7 +70,7 @@ The current radio app runs directly under Python 3. The current editor is self-c
 
 ## Troubleshooting
 
-- **No target or unexpected partition identity:** Check the displayed `lsblk` output and the compatibility note above before proceeding.
+- **No eligible partition or missing K4 system files:** Check the displayed `lsblk` output and the compatibility note above before proceeding.
 - **MIDI works but keyboard shortcuts do nothing:** Check the selected keyboard interface, Device ID and receiver port. A receiver can expose both keyboard and media-control interfaces.
 - **No USB import:** Check the first FAT partition, front port, folder name and exact filename. Eject the stick after saving, then reinsert it. A file accidentally named `profile.json.json` or `update.json.txt` will be ignored.
 - **Update appears unchanged:** Verify the key pairing, revision number and USB filename. On an available administrative console, inspect the current boot with `journalctl -b _SYSTEMD_USER_UNIT=k4-update.service` or `journalctl -b _SYSTEMD_USER_UNIT=k4-mapper.service`.

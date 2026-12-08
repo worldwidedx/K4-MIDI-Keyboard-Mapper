@@ -1,7 +1,6 @@
 #!/bin/bash
 set -Eeuo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd -P)
-expected=f8646521-91d7-4cbc-bdff-93b9b244b63c
 usage() {
     echo "Usage: bash install.sh [--target /dev/sdXN] [--midi /dev/snd/midiC2D0] [--keyboard /dev/input/eventN] [--no-reboot]"
 }
@@ -22,17 +21,6 @@ while (($#)); do
     esac
 done
 die() { echo "$*" >&2; exit 1; }
-if [[ -z $target ]]; then
-    mapfile -t hits < <(blkid -c /dev/null -t PARTUUID="$expected" -o device)
-    (( ${#hits[@]} == 1 )) || die "Expected exactly one matching root partition. Inspect lsblk and specify --target."
-    target=${hits[0]}
-fi
-dev=$(readlink -e -- "$target")
-[[ -b $dev && $(lsblk -ndo TYPE "$dev") == part ]] || die "Select a partition."
-[[ $(blkid -s PARTUUID -o value "$dev") == "$expected" && $(blkid -s TYPE -o value "$dev") == ext4 ]] || die "Partition identity or filesystem does not match the saved K4 root."
-if lsblk -nr -o MOUNTPOINTS "$dev" | grep -q '[^[:space:]]'; then die "Target in use. Stop and inspect its mounts."; fi
-parent=$(lsblk -ndo PKNAME "$dev")
-lsblk -o NAME,MODEL,SIZE,TRAN,PARTUUID,MOUNTPOINTS "/dev/$parent"
 tmp=$(mktemp -d)
 root=$tmp/root
 mkdir "$root"
@@ -41,9 +29,47 @@ cleanup() {
     rmdir "$root" "$tmp"
 }
 trap 'cleanup' EXIT
-mount -t ext4 -o ro,noload "$dev" "$root"
-[[ -x "$root/usr/sbin/ksrv" && -x "$root/usr/sbin/kui" && -f "$root/etc/passwd" ]] || die "Missing expected Elecraft K4 files."
-if awk '$1 !~ /^#/ && ($2 ~ /^\/(opt|etc|usr)(\/|$)/) {found=1} END {exit !found}' "$root/etc/fstab"; then die "Separate application or system filesystem found. This layout is unsupported."; fi
+lsblk -e 7 -o PATH,TYPE,SIZE,FSTYPE,MODEL,TRAN,RM,MOUNTPOINTS
+options=$(lsblk --json --tree --bytes -o PATH,TYPE,SIZE,FSTYPE,TRAN,RM,RO,MOUNTPOINTS |
+    python3 -B "$here/target_partitions.py")
+[[ -n $options ]] || die "No available internal ext4 partition. Check the disk list above."
+declare -A eligible=()
+largest= suggested=
+while read -r size path; do
+    eligible["$path"]=1
+    if [[ -z $largest ]]; then largest=$size; suggested=$path
+    elif [[ $size == "$largest" ]]; then suggested=
+    fi
+done <<< "$options"
+if [[ -n $suggested ]]; then
+    echo "Likely K4 root: $suggested (largest available internal ext4 partition)."
+else
+    echo "Several partitions tie for largest. Review the disk list before choosing."
+fi
+explicit=$target
+while true; do
+    if [[ -z $target ]]; then
+        read -r -p "Type the target partition path, or q to cancel: " target || die "Cancelled."
+        [[ $target != q ]] || die "Cancelled."
+    fi
+    dev=$(readlink -e -- "$target") || dev=
+    reason=
+    if [[ -z $dev || -z ${eligible[$dev]:-} ]]; then
+        reason="Choose an available internal ext4 partition from the disk list."
+    elif ! mount -t ext4 -o ro,noload "$dev" "$root"; then
+        reason="Could not open $dev read-only."
+    elif [[ ! -x $root/usr/sbin/ksrv || ! -x $root/usr/sbin/kui || ! -f $root/etc/passwd || ! -s $root/etc/hostname || ! -f $root/etc/fstab ]]; then
+        reason="Missing expected Elecraft K4 system files on $dev."
+    elif ! awk '$1 !~ /^#/ && ($2 ~ /^\/(opt|etc|usr)(\/|$)/) { bad=1 } END { exit bad }' "$root/etc/fstab"; then
+        reason="Separate application or system filesystem on $dev is unsupported."
+    else
+        break
+    fi
+    if mountpoint -q "$root"; then umount "$root"; fi
+    [[ -z $explicit ]] || die "$reason"
+    echo "$reason" >&2
+    target=
+done
 printf 'Target hostname: '; cat "$root/etc/hostname"
 printf 'Type INSTALL %s to install on this partition: ' "$dev"
 IFS= read -r answer
