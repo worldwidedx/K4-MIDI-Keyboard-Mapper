@@ -46,7 +46,7 @@ def seed():
     source = Path("/run/k4-installer")
     RELEASES.mkdir(exist_ok=True)
     if not CURRENT.is_symlink():
-        initial = RELEASES / "1"
+        initial = RELEASES / "3"
         initial.mkdir(exist_ok=True)
         for filename in FILES:
             shutil.copyfile(source / filename, initial / filename)

@@ -159,6 +159,10 @@
     "Ctrl+P": {
       "label": "Toggle transmit / receive (PTT)",
       "cat": "SW30;"
+    },
+    "Ctrl+Shift+D": {
+      "label": "At Doom's Gate",
+      "cat": "@DOOM;"
     }
   }
 }

@@ -110,6 +110,7 @@ DEFAULT_KEYBOARD = {'F1': {'label': '20 m SSB overview',
  'Ctrl+F10': {'label': 'Clear RIT/XIT offset', 'cat': 'RC;'},
  'Ctrl+F11': {'label': 'Toggle split', 'cat': 'FT/;'},
  'Ctrl+F12': {'label': 'Swap VFO A/B frequencies', 'cat': 'AB2;'},
+ 'Ctrl+Shift+D': {'label': "At Doom's Gate", 'cat': '@DOOM;'},
  'Ctrl+P': {'label': 'Toggle transmit / receive (PTT)', 'cat': 'SW30;'}}
 
 
@@ -140,7 +141,9 @@ def validate_keyboard(profile):
             raise ValueError("%s needs a single-line label of up to 80 characters." % key)
         if not isinstance(cat, str) or len(cat) > 4096 or not re.fullmatch(r"[ -~]*", cat):
             raise ValueError("%s needs printable ASCII CAT text." % key)
-        if cat and cat not in ZOOM_MACROS and (not cat.endswith(";") or any(
+        if cat.upper() in ("@DOOM", "@DOOM;"):
+            normalized[key] = dict(row, cat="@DOOM;")
+        elif cat and cat not in ZOOM_MACROS and (not cat.endswith(";") or any(
                 not re.match(r"[A-Za-z#]", part) for part in cat[:-1].split(";"))):
             raise ValueError("%s needs complete CAT commands, each ending in a semicolon." % key)
     return normalized
@@ -248,7 +251,7 @@ class Cat:
         direction, self.span_direction = self.span_direction, None
         if direction is None:
             return
-        target = max(6000, min(368000, round(span * (1.25 if direction > 0 else 0.8))))
+        target = max(6000, min(368000, round(span * (2.0 if direction > 0 else 0.5))))
         if target != span:
             self.sock.sendall(b"#SPN%d;" % target)
 
@@ -297,6 +300,7 @@ def run_keyboard(profiles, address):
     next_probe = 0.0
     previous = None
     zoom_hold = None
+    melody = None
     try:
         while not profiles.stop.is_set():
             current = profiles.current
@@ -346,6 +350,8 @@ def run_keyboard(profiles, address):
                 time.sleep(0.25)
                 continue
             timeout = min(0.25, max(0, zoom_hold[3] - now)) if zoom_hold else 0.25
+            if melody and melody.deadline is not None:
+                timeout = min(timeout, melody.timeout())
             readable = select.select(readers, [], [], timeout)[0]
             # Events which arrived before the initial CAT handshake are discarded.
             was_ready = cat.ready
@@ -365,8 +371,16 @@ def run_keyboard(profiles, address):
                         if not (was_ready and cat.ready and binding and binding["cat"]):
                             continue
                         try:
+                            if melody and binding["cat"] != "@DOOM;":
+                                melody.stop()
                             direction = ZOOM_MACROS.get(binding["cat"])
-                            if direction:
+                            if binding["cat"] == "@DOOM;":
+                                zoom_hold = None
+                                cat.cancel_zoom()
+                                if melody is None:
+                                    melody = SidetonePlayback(cat.sock, doom_steps, "DOOM")
+                                melody.toggle()
+                            elif direction:
                                 cat.zoom_steps.append(direction)
                                 zoom_hold = (code, key, direction, time.monotonic() + 0.35)
                             else:
@@ -391,6 +405,8 @@ def run_keyboard(profiles, address):
                     zoom_hold = (code, key, direction, now + 0.15)
             if cat.ready:
                 try:
+                    if melody:
+                        melody.advance()
                     if cat.span_deadline is not None and now >= cat.span_deadline:
                         zoom_hold = None
                         raise TimeoutError("no panadapter span reply")
@@ -398,7 +414,12 @@ def run_keyboard(profiles, address):
                 except OSError as error:
                     cat.close()
                     last = "Zoom: " + str(error)
+            if melody and (cat.sock is not melody.cat or melody.deadline is None):
+                melody.stop()
+                melody = None
     finally:
+        if melody:
+            melody.stop()
         if fd is not None:
             os.close(fd)
         cat.close()
@@ -608,9 +629,33 @@ def anthem_steps():
         yield b"SP0;", gap
 
 
-class AnthemPlayback:
-    def __init__(self, cat):
+def doom_steps():
+    # Same transposition, tempo, rests and gate lengths as the 9.21 s WAV.
+    tick = 60 / 105 / 4
+    phrase = [0, 0, 12, 0, 0, 10, 0, 0, 8, 0, 0, 6, 0, 0, 7, 8]
+    notes = phrase + phrase[:12] + [None] * 4 + phrase + phrase[:12] + [0]
+    yield b"", 0.07
+    for i, semitones in enumerate(notes):
+        if semitones is None:
+            yield b"", tick
+            continue
+        pitch = round(329.6276 * 2 ** (semitones / 12) / 10)
+        duration = tick * (4 if i == len(notes) - 1 else 1)
+        gap = 0.032 if semitones == 0 else 0.018
+        yield b"CW%02d;SP1;" % pitch, duration - gap
+        yield b"SP0;", gap
+
+
+class SidetonePlayback:
+    # Both input loops share the radio's one spot tone and pitch setting.
+    lock = threading.Lock()
+
+    def __init__(self, cat, score, name):
         self.cat = cat
+        self.score = score
+        self.name = name
+        self.owns_tone = False
+        self.original_spot = None
         self.original_mode = None
         self.original_pitch = None
         self.steps = None
@@ -620,11 +665,16 @@ class AnthemPlayback:
         if self.deadline is not None:
             self.stop()
             return
+        if not self.lock.acquire(blocking=False):
+            return
+        self.owns_tone = True
         try:
             tx, = query_cat(self.cat, b"TQX;", rb"TQ([01])")
             if tx != b"0":
-                logging.info("Anthem skipped while the K4 is transmitting.")
+                logging.info("%s skipped while the K4 is transmitting.", self.name)
+                self.stop()
                 return
+            self.original_spot, = query_cat(self.cat, b"SP;", rb"(SP[01])")
             mode, = query_cat(self.cat, b"MD;", rb"MD([1-7]|9)")
             if mode != b"3":
                 self.original_mode = mode
@@ -633,13 +683,13 @@ class AnthemPlayback:
                 if selected != b"3":
                     raise ValueError("The K4 did not switch to CW")
             self.original_pitch, = query_cat(self.cat, b"CW;", rb"(CW[0-9]{2})")
-        except ValueError as error:
+        except (OSError, ValueError) as error:
             self.stop()
-            logging.warning("%s. Anthem skipped.", error)
+            logging.warning("%s skipped: %s", self.name, error)
             return
-        self.steps = anthem_steps()
+        self.steps = self.score()
         self.deadline = time.monotonic()
-        logging.info("Anthem playback started.")
+        logging.info("%s playback started.", self.name)
 
     def stop(self):
         mode, pitch = self.original_mode, self.original_pitch
@@ -649,13 +699,19 @@ class AnthemPlayback:
             cleanup += b"SP0;" + pitch + b";"
         if mode is not None:
             cleanup += b"MD" + mode + b";"
+        if self.original_spot == b"SP1" and pitch is not None:
+            cleanup += b"SP1;"
+        self.original_spot = None
         if cleanup:
             try:
                 self.cat.sendall(cleanup)
                 if pitch is not None:
-                    logging.info("Anthem playback ended. CW pitch and any changed mode restored.")
+                    logging.info("%s playback ended. CW pitch and mode restored.", self.name)
             except OSError:
-                logging.warning("CAT disconnected before the anthem settings could be restored.")
+                logging.warning("CAT disconnected before playback settings could be restored.")
+        if self.owns_tone:
+            self.owns_tone = False
+            self.lock.release()
 
     def timeout(self):
         if self.deadline is not None:
@@ -670,7 +726,8 @@ class AnthemPlayback:
             self.stop()
             return
         command, duration = step
-        self.cat.sendall(command)
+        if command:
+            self.cat.sendall(command)
         self.deadline = time.monotonic() + duration
 
 
@@ -762,7 +819,7 @@ def relay(midi, cat, profiles):
     active = profiles.current
     mapper = Mapper(active)
     decoder = MidiDecoder()
-    anthem = AnthemPlayback(cat)
+    anthem = SidetonePlayback(cat, anthem_steps, "Anthem")
     with selectors.DefaultSelector() as events:
         events.register(midi.stdout, selectors.EVENT_READ, "midi")
         events.register(cat, selectors.EVENT_READ, "cat")

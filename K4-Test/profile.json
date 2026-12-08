@@ -163,6 +163,10 @@
     "Ctrl+Shift+2": {
       "label": "USB test: 14.260 MHz and 100 kHz span",
       "cat": "FA00014260000;#SPN100000;"
+    },
+    "Ctrl+Shift+D": {
+      "label": "At Doom's Gate",
+      "cat": "@DOOM;"
     }
   }
 }

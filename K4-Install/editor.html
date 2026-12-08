@@ -358,6 +358,10 @@
     "label": "Swap VFO A/B frequencies",
     "cat": "AB2;"
   },
+  "Ctrl+Shift+D": {
+    "label": "At Doom's Gate",
+    "cat": "@DOOM;"
+  },
   "Ctrl+P": {
     "label": "Toggle transmit / receive (PTT)",
     "cat": "SW30;"
@@ -381,9 +385,9 @@
       if (Object.hasOwn(result, key)) throw new Error("Duplicate shortcut: " + key + ". Edit or remove one row.");
       if (!row || typeof row.label !== "string" || row.label.length > 80 || /[\x00-\x1f]/.test(row.label)
           || typeof row.cat !== "string" || row.cat.length > 4096
-          || (row.cat && !/^@ZOOM[+-];$/.test(row.cat) && (!row.cat.endsWith(";") || /[^ -~]/.test(row.cat)
+          || (row.cat && !/^@DOOM;?$/i.test(row.cat) && !/^@ZOOM[+-];$/.test(row.cat) && (!row.cat.endsWith(";") || /[^ -~]/.test(row.cat)
           || row.cat.slice(0,-1).split(";").some(cmd => !/^[A-Za-z#]/.test(cmd))))) throw new Error("Check the label and CAT command for " + key + ".");
-      result[key] = {label: row.label, cat: row.cat};
+      result[key] = {label: row.label, cat: /^@DOOM;?$/i.test(row.cat) ? "@DOOM;" : row.cat};
     }
     return result;
   }
