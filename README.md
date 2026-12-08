@@ -1,8 +1,8 @@
 # K4 MIDI and Keyboard Mapper
 
-Control an Elecraft K4 with a CTR2-MIDI controller and a USB keyboard. The bridge reads MIDI and keyboard events and sends the mapped CAT commands to the radio on loopback port 9200. The included browser app edits both sets of mappings. After the one-time installation, the owner can update mappings or install a publisher-signed software release through the front USB port.
+Control an Elecraft K4 with a CTR2-MIDI controller and a USB keyboard. CTR2-Midi is demonstrated here, but any MIDI controller could be used with some simple edits to the mapping browser app. The bridge reads MIDI and keyboard events and sends the mapped CAT commands to the radio on loopback port 9200. The included browser app edits both sets of mappings. After the one-time installation, the owner can update mappings or install a publisher-signed software release through the front USB port.
 
-**Compatibility:** This installer targets the K4 test radio and clones of its saved disk. It checks for an ext4 root partition with PARTUUID `f8646521-91d7-4cbc-bdff-93b9b244b63c` and the expected K4 system files. A different partition identity stops installation. General compatibility with other K4 disks has not been established. Use a verified backup or a disposable clone for the first installation. An enabled legacy `ctr2-midi-bridge.service` also stops installation.
+**Compatibility:** This installer targets the Elecraft K4 radio. It checks for an ext4 root partition and the expected K4 system files. General compatibility with other K4 disks than the owner's has not been established, but should be doable. 
 
 ## 1. Make the bootable installer USB
 
@@ -21,7 +21,7 @@ Control an Elecraft K4 with a CTR2-MIDI controller and a USB keyboard. The bridg
    bash /run/archiso/bootmnt/K4-Install/start
    ```
 
-3. Select the MIDI controller and keyboard by number. A Microsoft wireless receiver can expose two interfaces. For ordinary keyboard shortcuts choose **Microsoft … Transceiver …** and skip the entry ending in **Consumer Control**. The installer records the selected interface in the fresh profile. MIDI permissions follow the selected controller model across USB ports. Keep the keyboard receiver on the selected port.
+3. Select the MIDI controller and keyboard by number. The installer records the selected interface in the fresh profile. MIDI permissions follow the selected controller model across USB ports. Keep the keyboard in the selected port.
 4. Read the displayed disk, partition and hostname. If they match your intended K4 disk, type the exact confirmation shown, for example `INSTALL /dev/sda4`.
 5. Review the completion message. The launcher displays its log path and pauses before rebooting. Boot from the internal disk. The mapper and update watcher start under the locked, unprivileged `k4user` account.
 6. With the radio receiving, tap **F5** and **F6** to zoom in and back out. The default MIDI profile uses **Extended** button mode. Enable **Extended BTN Mode** on the CTR2-MIDI itself. In knob **Mode 3**, hold **Button 6** for about two seconds and release. The assigned MIDI note is **48**, mapped to `@ANTHEM;`. The bridge checks receive status before playback. The default map also includes transmit and tune controls; use the zoom keys for a receive-only keyboard check.
