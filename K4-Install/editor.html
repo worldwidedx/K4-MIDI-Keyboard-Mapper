@@ -141,6 +141,7 @@
       Number(note) > 10 ? Number(note) + 14 : Number(note), command
     ]))
   };
+  buttonBanks.extended[47] = "@DOOM;";
   buttonBanks.extended[48] = "@ANTHEM;";
   const mode = byId("button-mode");
   const profileName = byId("profile-name");
@@ -458,9 +459,10 @@
     }
   }
   byId("add-key").onclick = () => addKeyRow().focus();
-  function checkedCommand(value, allowAnthem = false) {
+  function checkedCommand(value, allowMelody = false) {
     if (typeof value !== "string") throw new Error("CAT commands must be text.");
-    if (allowAnthem && value === "@ANTHEM;") return value;
+    if (allowMelody && /^@DOOM;?$/i.test(value)) return "@DOOM;";
+    if (allowMelody && value === "@ANTHEM;") return value;
     if (value && (value.length > 4096 || /[^ -~]/.test(value) || !value.endsWith(";")
         || value.slice(0, -1).split(";").some((command) => !/^[#A-Za-z]/.test(command)
           && !/^@(BW|NR|PC|KS|SPAN)[+-]$/.test(command)))) {

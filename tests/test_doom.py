@@ -20,6 +20,9 @@ class DoomPlaybackTest(unittest.TestCase):
         profile = json.loads((ROOT / "K4-Install/profile.json").read_bytes())
         profile["keyboard"]["Ctrl+Shift+D"]["cat"] = "@doom"
         active = bridge.decode_profile(profile)
+        mapper = bridge.Mapper(active)
+        self.assertEqual(mapper.command(0x90, 47, 127), b"@DOOM;")
+        self.assertEqual(mapper.command(0x90, 47, 0), b"")
         self.assertEqual(active[1][48], b"@ANTHEM;")
         self.assertEqual(active[3]["Ctrl+Shift+D"]["cat"], "@DOOM;")
         state = bridge.UsbProfile(Path("unused"), active)

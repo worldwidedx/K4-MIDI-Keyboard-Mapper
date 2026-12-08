@@ -26,7 +26,7 @@ Control an Elecraft K4 with a CTR2-MIDI controller and a USB keyboard. The bridg
 5. Review the completion message. The launcher displays its log path and pauses before rebooting. Boot from the internal disk. The mapper and update watcher start under the locked, unprivileged `k4user` account.
 6. With the radio receiving, tap **F5** and **F6** to zoom in and back out. The default MIDI profile uses **Extended** button mode. Enable **Extended BTN Mode** on the CTR2-MIDI itself. In knob **Mode 3**, hold **Button 6** for about two seconds and release. The assigned MIDI note is **48**, mapped to `@ANTHEM;`. The bridge checks receive status before playback. The default map also includes transmit and tune controls; use the zoom keys for a receive-only keyboard check.
 
-Fresh installs bind **Ctrl+Shift+D** to `@DOOM;`. Press it in receive to play the nine-second *At Doom's Gate* sidetone riff; press it again to stop. The bridge restores the CW pitch, mode and spot setting when playback ends. [Listen to the WAV preview](media/K4-DOOM-preview.wav)
+Fresh installs bind **Mode 3, Button 5 long press** (MIDI note **47**) and **Ctrl+Shift+D** to `@DOOM;`. Press it in receive to play the nine-second *At Doom's Gate* sidetone riff; press it again to stop. The bridge restores the CW pitch, mode and spot setting when playback ends. [Listen to the WAV preview](media/K4-DOOM-preview.wav)
 
 ## 3. Edit mappings and load them from the front port
 
@@ -39,18 +39,18 @@ Fresh installs bind **Ctrl+Shift+D** to `@DOOM;`. Press it in receive to play th
 
 ## 4. Install a software update as a radio owner
 
-1. Download the publisher's signed **update.json**. The included release 3 is ready to copy. [Signed release 3](dist/update.json)
+1. Download the publisher's signed **update.json**. The included release 4 is ready to copy. [Signed release 4](dist/update.json)
 2. On a FAT32 stick, place it at **`K4-MIDI/update.json`**. Move any `K4-MIDI/profile.json` aside for a software-only update.
 3. Insert the stick in the front port of the running K4 and allow about 10 seconds. The watcher verifies the signature and revision, checks the candidate bridge against the installed profile, and restarts the mapper. It restores the prior release if the new service fails its initial startup check.
-4. Existing profiles keep their shortcuts. To enable DOOM after an upgrade, add a free shortcut in the current editor (the fresh-install default is **Ctrl+Shift+D**), enter `@DOOM;`, and import the profile as described above. The riff plays through the K4 spot tone. The MIDI anthem remains on note 48.
+4. Existing profiles keep their shortcuts. To enable DOOM after an upgrade, assign Mode 3 Button 5 long press to `@DOOM;` in Extended mode. For keyboard access, add a free shortcut in the current editor (the fresh-install default is **Ctrl+Shift+D**), enter `@DOOM;`, and import the profile as described above. The riff plays through the K4 spot tone. The MIDI anthem remains on note 48.
 
 ## 5. Build an update as the publisher
 
-1. Install Python 3 and OpenSSL on your publishing computer. Edit `bridge.py` and/or `k4-mapper.service` in `K4-Publisher`, which contains the release 3 sources.
+1. Install Python 3 and OpenSSL on your publishing computer. Edit `bridge.py` and/or `k4-mapper.service` in `K4-Publisher`, which contains the release 4 sources.
 2. From that directory, sign the next revision with the **existing private key matching the installer's public key**. Substitute your private key path. Keep that key on your publishing computer and maintain a private backup.
 
    ```sh
-   python make_update.py build "/path/to/k4-mapper-private.pem" 4 release
+   python make_update.py build "/path/to/k4-mapper-private.pem" 5 release
    ```
 
 3. Publish **`release/K4-MIDI/update.json`** on your website. The owner downloads that one file and follows section 4. Use an increasing revision number for each subsequent release.
@@ -62,7 +62,7 @@ Fresh installs bind **Ctrl+Shift+D** to `@DOOM;`. Press it in receive to play th
 | --- | --- |
 | [K4-Install](K4-Install/) | USB launcher, device selection, offline installer, Python bridge, systemd user unit, updater, default profile, editor and public verification key |
 | [K4-Publisher](K4-Publisher/) | Release 2 bridge and unit, public key and desktop signing tool |
-| [dist](dist/) | First-install ZIP and signed release 3 update |
+| [dist](dist/) | First-install ZIP and signed release 4 update |
 | [K4-Test](K4-Test/) | Sample mapping and front-panel smoke-test instructions |
 | [legacy/ctr2-midi-k4](legacy/ctr2-midi-k4/) | Earlier system-wide bridge, desktop manager, PDF cheat-sheet generator, launchers and packaging tools |
 

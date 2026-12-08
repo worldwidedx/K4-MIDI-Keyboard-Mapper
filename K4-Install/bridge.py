@@ -44,10 +44,12 @@ d3 e1 f1 g1 a4 d1.5 e0.5 f3 g1 e2 d6
 """
 
 
-def cat_bytes(value, allow_anthem=False):
+def cat_bytes(value, allow_melody=False):
     if not isinstance(value, str):
         raise ValueError("CAT commands must be text")
-    if allow_anthem and value == ANTHEM.decode("ascii"):
+    if allow_melody and value.upper() in ("@DOOM", "@DOOM;"):
+        return b"@DOOM;"
+    if allow_melody and value == ANTHEM.decode("ascii"):
         return ANTHEM
     if value and (
         len(value) > 4096
@@ -444,7 +446,7 @@ def decode_profile(profile):
         raise ValueError("Profile contains button notes outside the selected button mode")
     if set(knobs) - {str(cc) for cc in range(100, 108)}:
         raise ValueError("Knob CC numbers must be 100–107")
-    decoded_buttons = {int(note): cat_bytes(command, allow_anthem=True)
+    decoded_buttons = {int(note): cat_bytes(command, allow_melody=True)
                        for note, command in buttons.items()}
     decoded_knobs = {}
     for cc, binding in knobs.items():
@@ -819,13 +821,14 @@ def relay(midi, cat, profiles):
     active = profiles.current
     mapper = Mapper(active)
     decoder = MidiDecoder()
-    anthem = SidetonePlayback(cat, anthem_steps, "Anthem")
+    melodies = {ANTHEM: (anthem_steps, "Anthem"), b"@DOOM;": (doom_steps, "DOOM")}
+    playback = SidetonePlayback(cat, anthem_steps, "Anthem")
     with selectors.DefaultSelector() as events:
         events.register(midi.stdout, selectors.EVENT_READ, "midi")
         events.register(cat, selectors.EVENT_READ, "cat")
         try:
             while True:
-                ready = events.select(anthem.timeout())
+                ready = events.select(playback.timeout())
                 # Drain a ready CAT socket before a MIDI action can query it.
                 for key, _ in sorted(ready, key=lambda event: event[0].data):
                     if key.data == "cat":
@@ -841,14 +844,18 @@ def relay(midi, cat, profiles):
                         mapper = Mapper(active)
                     for event in decoder.feed(midi_data):
                         command = mapper.command(*event)
-                        if command == ANTHEM:
-                            anthem.toggle()
+                        if command in melodies:
+                            score, name = melodies[command]
+                            if playback.score is not score:
+                                playback.stop()
+                                playback.score, playback.name = score, name
+                            playback.toggle()
                         elif command:
-                            anthem.stop()
+                            playback.stop()
                             send_mapping(cat, command)
-                anthem.advance()
+                playback.advance()
         finally:
-            anthem.stop()
+            playback.stop()
 
 
 def run(profiles, options):
