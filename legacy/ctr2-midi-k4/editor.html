@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K4 MIDI and Keyboard Mapper</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; --accent: #177957; }
+  body { margin: 0; background: light-dark(#ecf1ed, #121816); color: light-dark(#18251d, #e4eee7); }
+  main { max-width: 66rem; margin: auto; padding: 1.75rem clamp(.85rem, 4vw, 2.5rem) 3rem; }
+  h1, h2 { margin: 0; line-height: 1.2; }
+  h1 { font-size: clamp(1.7rem, 4vw, 2.6rem); letter-spacing: -.04em; }
+  h2 { font-size: 1.15rem; }
+  p { margin: .45rem 0 1rem; }
+  section { background: light-dark(#fafdf9, #1a231e); border: 1px solid light-dark(#d4dfd6, #35443a); border-radius: .8rem; margin-top: 1rem; padding: 1rem; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+  label { display: grid; gap: .2rem; font-size: .88rem; font-weight: 650; }
+  input, select, button { font: inherit; color: inherit; border: 1px solid light-dark(#aabdb0, #60756a); border-radius: .4rem; padding: .43rem .55rem; min-height: 2.25rem; box-sizing: border-box; background: light-dark(#fff, #232e27); }
+  input[data-command] { font-family: ui-monospace, monospace; }
+  button { cursor: pointer; font-weight: 650; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { cursor: default; opacity: .6; }
+  button.danger { color: light-dark(#a12725, #ffb4af); }
+  .actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-left: auto; }
+  .caption { font-size: .9rem; color: light-dark(#425b4a, #bacbbf); }
+  .grid { display: grid; gap: .55rem; margin-top: .8rem; }
+  .row { display: grid; grid-template-columns: minmax(8.5rem, 1.1fr) repeat(3, minmax(5rem, 1fr)); align-items: end; gap: .55rem; padding-bottom: .5rem; border-bottom: 1px solid light-dark(#d4dfd6, #35443a); }
+  .row:last-child { border: 0; }
+  .row input, .row select { width: 100%; }
+  .row .control { align-self: center; }
+  .row .control small { display: block; }
+  .button-row { grid-template-columns: minmax(5rem, .6fr) repeat(2, minmax(5rem, 1fr)); }
+  .shortcut-row { grid-template-columns: minmax(10rem, 1fr) minmax(8rem, 1fr) minmax(12rem, 2fr) auto; }
+  .shortcut-entry { display: flex; gap: .3rem; align-items: end; }
+  .shortcut-entry label { flex: 1; min-width: 0; }
+  .mode-group { margin-top: .8rem; }
+  summary { cursor: pointer; font-weight: 650; }
+  #status { min-height: 1.5rem; margin: .5rem 0 0; }
+  #print-tools { margin-top: .75rem; }
+  #radio-message { margin: .65rem 0 0; overflow-wrap: anywhere; }
+  #radio-state { margin: .4rem 0 0; }
+  #fingerprint { overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+  @media (max-width: 40rem) {
+    .row:not(.button-row) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .row .control { min-width: 0; }
+    .actions { margin-left: 0; }
+  }
+</style>
+<main>
+  <header>
+    <h1>K4 MIDI and Keyboard Mapper</h1>
+    <p class="caption">Edit MIDI and keyboard assignments together. Export profile.json for the front USB port.</p>
+  </header>
+  <section aria-label="Profile">
+    <div class="toolbar">
+      <label>Profile name <input id="profile-name" maxlength="80" value="QK4 CAT test"></label>
+      <label>Button mode
+        <select id="button-mode"><option value="normal">Normal</option><option value="extended">Extended</option></select>
+      </label>
+      <div class="actions">
+        <button id="open" type="button">Open profile</button>
+        <button id="save" type="button" class="primary">Export profile</button>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div id="print-tools" class="toolbar" hidden>
+      <label>Paper size <select id="pdf-paper"><option value="letter">US Letter</option><option value="a4">A4</option></select></label>
+      <button id="save-pdf" type="button">Export cheat sheet PDF</button>
+    </div>
+    <p id="status" class="caption" role="status" aria-live="polite"></p>
+  </section>
+  <section id="radio" aria-labelledby="radio-title" hidden>
+    <h2 id="radio-title">K4 connection</h2>
+    <p class="caption">The manager uses SSH. Leave the password blank for an SSH key or a radio configured with an empty password.</p>
+    <div class="toolbar">
+      <label>IP address <input id="radio-ip" placeholder="192.168.1.100" autocomplete="off" spellcheck="false"></label>
+      <label>Root password <input id="radio-password" type="password" autocomplete="off"></label>
+      <button type="button" data-radio="status">Check status</button>
+    </div>
+    <p id="radio-state" class="caption">Status unknown</p>
+    <div class="toolbar">
+      <button type="button" data-radio="read">Load K4 profile</button>
+      <button type="button" data-radio="send" class="primary">Send profile</button>
+      <button type="button" data-radio="install">Install / update bridge</button>
+      <button type="button" data-radio="enable">Enable bridge</button>
+      <button type="button" data-radio="disable">Disable bridge</button>
+      <button type="button" data-radio="uninstall" class="danger">Uninstall bridge</button>
+    </div>
+    <p id="radio-message" class="caption" role="status" aria-live="polite"></p>
+    <div id="trust-host" hidden>
+      <p class="caption">Verify this SSH fingerprint matches your K4 before trusting it. <code id="fingerprint"></code></p>
+      <button id="trust-radio" type="button">Trust for this session</button>
+    </div>
+  </section>
+  <section aria-labelledby="encoders">
+    <h2 id="encoders">Encoder</h2>
+    <p class="caption">Match the MIDI format to the corresponding setting on the CTR2. Blank commands leave that movement unassigned.</p>
+    <div class="toolbar">
+      <label>Encoder control <select id="preset-target"></select></label>
+      <label>Tuning preset <select id="preset"><option value="A">VFO A</option><option value="B">VFO B</option></select></label>
+      <button id="apply-preset" type="button">Apply preset</button>
+    </div>
+    <div id="knobs" class="grid"></div>
+  </section>
+  <section aria-labelledby="buttons-heading">
+    <h2 id="buttons-heading">Buttons</h2>
+    <p class="caption">End each command with a semicolon. Multiple commands can go in one field. In the test profile, Button 3 short press toggles XMIT and Button 6 long press toggles TUNE.</p>
+    <div class="toolbar">
+      <label>Special mapping target <select id="anthem-target"></select></label>
+      <button id="assign-anthem" type="button">Assign Star-Spangled Banner</button>
+    </div>
+    <p class="caption">While receiving, the K4 switches to CW to play one verse through its speaker, then returns to the previous mode. Press the assigned button again to stop.</p>
+    <p id="special-status" class="caption" role="status" hidden></p>
+    <div id="buttons"></div>
+  </section>
+  <section aria-labelledby="keyboard-heading">
+    <h2 id="keyboard-heading">USB keyboard</h2>
+    <p class="caption">Choose <strong>Add row</strong>, then type a shortcut such as <strong>F4</strong> or <strong>Ctrl-Shift-2</strong>, or select <strong>Record</strong> and press the keys together. Enter a K4 CAT command ending in a semicolon and an optional label. Use each shortcut once. Choose <strong>Export profile</strong> and save it as <code>K4-MIDI/profile.json</code> on your USB stick.</p>
+    <button id="add-key" type="button">Add row</button>
+    <p id="key-message" class="caption" role="status"></p>
+    <div id="key-rows" class="grid"></div>
+    <details><summary>Keyboard selection</summary>
+      <label>Device ID (leave blank for automatic selection)<input id="keyboard-device" maxlength="512"></label>
+    </details>
+  </section>
+</main>
+<script>
+  "use strict";
+  const byId = (id) => document.getElementById(id);
+  const formats = {
+    wheelA: "Wheel A", wheelB: "Wheel B", "wheelB-r": "Wheel B reversed",
+    sliderA: "Slider A", sliderB: "Slider B", button: "MIDI Button"
+  };
+  const normalButtons = {
+    1: "MD+;", 11: "MD-;", 2: "BN+;", 12: "BN-;", 3: "SW30;", 13: "SW62;",
+    4: "RT/;", 14: "FT/;", 5: "@SPAN-;", 15: "@SPAN+;", 6: "VT/;", 16: "SW16;"
+  };
+  const buttonBanks = {
+    normal: {...normalButtons},
+    extended: Object.fromEntries(Object.entries(normalButtons).map(([note, command]) => [
+      Number(note) > 10 ? Number(note) + 14 : Number(note), command
+    ]))
+  };
+  const mode = byId("button-mode");
+  const profileName = byId("profile-name");
+  const status = byId("status");
+  const controls = Array.from({length: 8}, (_, index) => 100 + index);
+  const encoderName = (cc) => {
+    const index = cc - 100;
+    const modeName = index < 2 ? "Home" : "Mode " + Math.floor(index / 2);
+    return modeName + (index % 2 ? " press + turn" : " turn");
+  };
+  const normalKnobs = [
+    ["DN;", "UP;"], ["AG-;", "AG+;"], ["DNB;", "UPB;"], ["@BW-;", "@BW+;"],
+    ["RT1;RD;", "RT1;RU;"], ["@NR-;", "@NR+;"], ["@PC-;", "@PC+;"], ["@KS-;", "@KS+;"]
+  ];
+  const defaultFormat = (cc) => cc === 100 ? "wheelA" : "sliderA";
+  let knobs = Object.fromEntries(controls.map((cc, index) => [
+    cc, {format: defaultFormat(cc), ccw: normalKnobs[index][0], cw: normalKnobs[index][1]}
+  ]));
+
+  function make(tag, text, className) {
+    const element = document.createElement(tag);
+    if (text) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  }
+
+  function field(labelText, input, accessibleName) {
+    input.setAttribute("aria-label", accessibleName);
+    const label = make("label", labelText);
+    label.append(input);
+    return label;
+  }
+
+  function commandField(label, accessibleName, value, save) {
+    const input = make("input");
+    input.dataset.command = "";
+    input.maxLength = 4096;
+    input.spellcheck = false;
+    input.autocomplete = "off";
+    input.value = value;
+    input.addEventListener("input", () => {
+      save(input.value);
+      input.setCustomValidity("");
+      status.textContent = "";
+    });
+    return field(label, input, accessibleName);
+  }
+
+  function renderKnobs() {
+    byId("knobs").replaceChildren(...controls.map((cc) => {
+      const binding = knobs[cc];
+      const label = encoderName(cc);
+      const row = make("div", "", "row");
+      const control = make("div", label, "control");
+      control.append(make("small", "CC " + cc, "caption"));
+      const output = make("select");
+      for (const [id, formatName] of Object.entries(formats)) {
+        const option = make("option", formatName);
+        option.value = id;
+        output.append(option);
+      }
+      output.value = binding.format;
+      output.addEventListener("change", () => { binding.format = output.value; });
+      row.append(
+        control, field("MIDI format", output, label + " MIDI format"),
+        commandField("Counterclockwise", label + " counterclockwise CAT", binding.ccw, (v) => { binding.ccw = v; }),
+        commandField("Clockwise", label + " clockwise CAT", binding.cw, (v) => { binding.cw = v; })
+      );
+      return row;
+    }));
+  }
+
+  function buttonNotes(buttonMode) {
+    return buttonMode === "extended"
+      ? Array.from({length: 48}, (_, index) => index + 1)
+      : [1, 2, 3, 4, 5, 6, 11, 12, 13, 14, 15, 16];
+  }
+
+  function renderButtons() {
+    const extended = mode.value === "extended";
+    const bank = buttonBanks[mode.value];
+    const groups = [];
+    const selections = [];
+    const target = byId("anthem-target");
+    const previousTarget = target.value;
+    for (let index = 0; index < (extended ? 4 : 1); index += 1) {
+      const groupName = index === 0 ? "Home" : "Mode " + index;
+      const group = make(extended ? "details" : "div", "", "mode-group");
+      if (extended) {
+        group.open = index === 0;
+        group.append(make("summary", groupName));
+      }
+      const grid = make("div", "", "grid");
+      for (let button = 1; button <= 6; button += 1) {
+        const row = make("div", "", "row button-row");
+        const label = "Button " + button;
+        const shortNote = button + index * 6;
+        const longNote = shortNote + (extended ? 24 : 10);
+        const prefix = extended ? groupName + " " + label : label;
+        for (const [note, press] of [[shortNote, "short"], [longNote, "long"]]) {
+          const option = make("option", prefix + " · " + press + " press");
+          option.value = note;
+          selections.push(option);
+        }
+        row.append(
+          make("div", label, "control"),
+          commandField("Short press", prefix + " short press CAT", bank[shortNote] || "", (v) => { bank[shortNote] = v; }),
+          commandField("Long press", prefix + " long press CAT", bank[longNote] || "", (v) => { bank[longNote] = v; })
+        );
+        grid.append(row);
+      }
+      group.append(grid);
+      groups.push(group);
+    }
+    byId("buttons").replaceChildren(...groups);
+    target.replaceChildren(...selections);
+    target.value = selections.some((option) => String(option.value) === previousTarget)
+      ? previousTarget : extended ? "29" : "15";
+  }
+
+  const defaultKeys = {
+  "F1": {
+    "label": "20 m SSB overview",
+    "cat": "FA00014250000;MD2;#FRZ0;#DSM1;#HDSM1;#WFH050;#HWFH050;#WFC1;#HWFC1;#SPN100000;"
+  },
+  "F2": {
+    "label": "20 m FT8 window",
+    "cat": "FA00014074000;MD6;DT0;#FRZ0;#DSM1;#HDSM1;#WFH050;#HWFH050;#SPN12000;"
+  },
+  "F3": {
+    "label": "20 m CW window",
+    "cat": "FA00014060000;MD3;#FRZ0;#DSM1;#HDSM1;#WFH050;#HWFH050;#SPN10000;"
+  },
+  "F4": {
+    "label": "40 m SSB overview",
+    "cat": "FA00007185000;MD1;#FRZ0;#DSM1;#HDSM1;#WFH050;#HWFH050;#SPN100000;"
+  },
+  "F5": {
+    "label": "Zoom in (hold to repeat)",
+    "cat": "@ZOOM-;"
+  },
+  "F6": {
+    "label": "Zoom out (hold to repeat)",
+    "cat": "@ZOOM+;"
+  },
+  "F7": {
+    "label": "Spectrum only",
+    "cat": "#DSM0;#HDSM0;"
+  },
+  "F8": {
+    "label": "Add waterfall",
+    "cat": "#DSM1;#HDSM1;#WFH050;#HWFH050;"
+  },
+  "F9": {
+    "label": "Gray waterfall",
+    "cat": "#DSM1;#HDSM1;#WFH050;#HWFH050;#WFC0;#HWFC0;"
+  },
+  "F10": {
+    "label": "Color waterfall",
+    "cat": "#DSM1;#HDSM1;#WFH050;#HWFH050;#WFC1;#HWFC1;"
+  },
+  "F11": {
+    "label": "Freeze display",
+    "cat": "#FRZ1;"
+  },
+  "F12": {
+    "label": "Resume display",
+    "cat": "#FRZ0;"
+  },
+  "Ctrl+F1": {
+    "label": "Previous band",
+    "cat": "BN-;"
+  },
+  "Ctrl+F2": {
+    "label": "Next band",
+    "cat": "BN+;"
+  },
+  "Ctrl+F3": {
+    "label": "Previous mode",
+    "cat": "MD-;"
+  },
+  "Ctrl+F4": {
+    "label": "Next mode",
+    "cat": "MD+;"
+  },
+  "Ctrl+F5": {
+    "label": "Center panadapter on VFO A",
+    "cat": "FC;"
+  },
+  "Ctrl+F6": {
+    "label": "Toggle tuning rate",
+    "cat": "VT/;"
+  },
+  "Ctrl+F7": {
+    "label": "Toggle noise blanker",
+    "cat": "NB/;"
+  },
+  "Ctrl+F8": {
+    "label": "Toggle noise reduction",
+    "cat": "SW62;"
+  },
+  "Ctrl+F9": {
+    "label": "Toggle RIT",
+    "cat": "RT/;"
+  },
+  "Ctrl+F10": {
+    "label": "Clear RIT/XIT offset",
+    "cat": "RC;"
+  },
+  "Ctrl+F11": {
+    "label": "Toggle split",
+    "cat": "FT/;"
+  },
+  "Ctrl+F12": {
+    "label": "Swap VFO A/B frequencies",
+    "cat": "AB2;"
+  },
+  "Ctrl+P": {
+    "label": "Toggle transmit / receive (PTT)",
+    "cat": "SW30;"
+  }
+};
+  const baseKeys = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F15", "F16", "F17", "F18", "F19", "F20", "F21", "F22", "F23", "F24", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "A", "S", "D", "F", "G", "H", "J", "K", "L", "Z", "X", "C", "V", "B", "N", "M", "Escape", "Minus", "Equal", "Backspace", "Tab", "BracketLeft", "BracketRight", "Enter", "Semicolon", "Quote", "Backquote", "Backslash", "Comma", "Period", "Slash", "Space", "Home", "ArrowUp", "PageUp", "ArrowLeft", "ArrowRight", "End", "ArrowDown", "PageDown", "Insert", "Delete", "Numpad7", "Numpad8", "Numpad9", "Numpad4", "Numpad5", "Numpad6", "Numpad1", "Numpad2", "Numpad3", "Numpad0", "NumpadMultiply", "NumpadSubtract", "NumpadAdd", "NumpadDecimal", "NumpadEnter", "NumpadDivide"];
+  const mods = ["Ctrl", "Shift", "Alt", "Meta"];
+  const keyRows = () => Array.from(byId("key-rows").children);
+  function canonicalKey(text) {
+    const parts = text.toLowerCase().split(/[+-]/).map(part => part.trim());
+    const last = parts.pop();
+    const base = baseKeys.find(name => name.toLowerCase() === last);
+    const ordered = mods.filter(name => parts.includes(name.toLowerCase()));
+    if (!base || ordered.length !== parts.length) throw new Error("Enter a valid shortcut, such as F4 or Ctrl+Shift+2.");
+    return [...ordered, base].join("+");
+  }
+  function readKeys(entries) {
+    const result = {};
+    for (const [text, row] of entries) {
+      const key = canonicalKey(text);
+      if (Object.hasOwn(result, key)) throw new Error("Duplicate shortcut: " + key + ". Edit or remove one row.");
+      if (!row || typeof row.label !== "string" || row.label.length > 80 || /[\x00-\x1f]/.test(row.label)
+          || typeof row.cat !== "string" || row.cat.length > 4096
+          || (row.cat && !/^@ZOOM[+-];$/.test(row.cat) && (!row.cat.endsWith(";") || /[^ -~]/.test(row.cat)
+          || row.cat.slice(0,-1).split(";").some(cmd => !/^[A-Za-z#]/.test(cmd))))) throw new Error("Check the label and CAT command for " + key + ".");
+      result[key] = {label: row.label, cat: row.cat};
+    }
+    return result;
+  }
+  function addKeyRow(key = "", binding = {label:"", cat:""}) {
+    const row = make("div", "", "row shortcut-row");
+    const shortcut = make("input");
+    shortcut.value = key;
+    shortcut.placeholder = "Ctrl+Shift+2";
+    shortcut.className = "shortcut";
+    const entry = make("div", "", "shortcut-entry");
+    const record = make("button", "Record");
+    record.type = "button";
+    let recording = false;
+    const stop = () => { recording = false; record.textContent = "Record"; };
+    record.onclick = () => {
+      if (recording) { stop(); return; }
+      recording = true;
+      record.focus();
+      record.textContent = "Press keys…";
+    };
+    record.onblur = stop;
+    record.onkeydown = event => {
+      if (!recording) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat || /^(Control|Shift|Alt|Meta)(Left|Right)$/.test(event.code)) return;
+      const base = event.code.replace(/^(Key|Digit)/, "");
+      if (!baseKeys.includes(base)) {
+        byId("key-message").textContent = "Unsupported key. Try a letter, number, function key or navigation key.";
+        return;
+      }
+      shortcut.value = [event.ctrlKey && "Ctrl", event.shiftKey && "Shift", event.altKey && "Alt",
+        event.metaKey && "Meta", base].filter(Boolean).join("+");
+      byId("key-message").textContent = "";
+      stop();
+      label.focus();
+    };
+    entry.append(field("Shortcut", shortcut, "Keyboard shortcut"), record);
+    const label = make("input");
+    label.className = "key-label";
+    label.maxLength = 80;
+    label.value = binding.label;
+    const cat = make("input");
+    cat.dataset.command = "";
+    cat.maxLength = 4096;
+    cat.spellcheck = false;
+    cat.value = binding.cat;
+    const remove = make("button", "Remove");
+    remove.type = "button";
+    remove.onclick = () => row.remove();
+    row.append(entry, field("Label", label, "Shortcut label"), field("CAT command", cat, "Keyboard CAT command"), remove);
+    byId("key-rows").append(row);
+    return shortcut;
+  }
+  function renderKeys(bindings = defaultKeys) {
+    byId("key-rows").replaceChildren();
+    for (const [key, row] of Object.entries(bindings)) addKeyRow(key, row);
+  }
+  function keyboardProfile() {
+    try {
+      const keys = readKeys(keyRows().map(row => [row.querySelector(".shortcut").value,
+        {label: row.querySelector(".key-label").value, cat: row.querySelector("[data-command]").value}]));
+      byId("key-message").textContent = "";
+      return keys;
+    } catch (error) {
+      byId("key-message").textContent = error.message;
+      throw error;
+    }
+  }
+  byId("add-key").onclick = () => addKeyRow().focus();
+  function checkedCommand(value, allowAnthem = false) {
+    if (typeof value !== "string") throw new Error("CAT commands must be text.");
+    if (allowAnthem && value === "@ANTHEM;") return value;
+    if (value && (value.length > 4096 || /[^ -~]/.test(value) || !value.endsWith(";")
+        || value.slice(0, -1).split(";").some((command) => !/^[#A-Za-z]/.test(command)
+          && !/^@(BW|NR|PC|KS|SPAN)[+-]$/.test(command)))) {
+      throw new Error("Use printable CAT commands or supported preset adjustments ending in semicolons.");
+    }
+    return value;
+  }
+
+  function readProfile(profile) {
+    const isObject = (value) => value && typeof value === "object" && !Array.isArray(value);
+    if (!isObject(profile) || profile.version !== 1 || !Object.hasOwn(buttonBanks, profile.button_mode)
+        || !isObject(profile.buttons) || !isObject(profile.knobs)) {
+      throw new Error("Choose a version 1 CTR2-MIDI bridge profile.");
+    }
+    const allowedNotes = new Set(buttonNotes(profile.button_mode).map(String));
+    const buttons = {};
+    for (const [note, command] of Object.entries(profile.buttons)) {
+      if (!allowedNotes.has(note)) throw new Error("A button note is outside the selected mode.");
+      buttons[note] = checkedCommand(command, true);
+    }
+    const nextKnobs = Object.fromEntries(controls.map((cc) => [
+      cc, {format: defaultFormat(cc), ccw: "", cw: ""}
+    ]));
+    for (const [cc, binding] of Object.entries(profile.knobs)) {
+      if (!Object.hasOwn(nextKnobs, cc) || !isObject(binding)
+          || typeof binding.format !== "string" || !Object.hasOwn(formats, binding.format)) {
+        throw new Error("Invalid encoder control or MIDI format.");
+      }
+      nextKnobs[cc] = {
+        format: binding.format,
+        ccw: checkedCommand(Object.hasOwn(binding, "ccw") ? binding.ccw : ""),
+        cw: checkedCommand(Object.hasOwn(binding, "cw") ? binding.cw : "")
+      };
+    }
+    return {buttons, knobs: nextKnobs};
+  }
+
+  for (const cc of controls) {
+    const option = make("option", encoderName(cc));
+    option.value = cc;
+    byId("preset-target").append(option);
+  }
+  byId("apply-preset").addEventListener("click", () => {
+    const cc = byId("preset-target").value;
+    const suffix = byId("preset").value === "B" ? "B" : "";
+    Object.assign(knobs[cc], {ccw: "DN" + suffix + ";", cw: "UP" + suffix + ";"});
+    renderKnobs();
+    status.textContent = "Tuning preset applied to " + encoderName(Number(cc)) + ".";
+  });
+  const specialStatus = byId("special-status");
+  mode.addEventListener("change", () => {
+    specialStatus.hidden = true;
+    renderButtons();
+  });
+  byId("assign-anthem").addEventListener("click", () => {
+    const target = byId("anthem-target");
+    const choice = target.options[target.selectedIndex];
+    if (!choice) return;
+    buttonBanks[mode.value][choice.value] = "@ANTHEM;";
+    renderButtons();
+    specialStatus.textContent = "Anthem assigned to " + choice.textContent + ". Send or export the profile to keep it.";
+    specialStatus.hidden = false;
+  });
+  byId("open").addEventListener("click", () => byId("file").click());
+  function loadProfile(profile) {
+    if (profile && typeof profile === "object" && !Array.isArray(profile) && !Object.hasOwn(profile, "version")) {
+      renderKeys(readKeys(Object.entries(profile)));
+      return;
+    }
+    const parsed = readProfile(profile);
+    if (profile.keyboard !== undefined) {
+      if (!profile.keyboard || typeof profile.keyboard !== "object" || Array.isArray(profile.keyboard)) throw new Error("Invalid keyboard profile.");
+      renderKeys(readKeys(Object.entries(profile.keyboard)));
+    }
+    if (typeof profile.keyboard_device === "string") byId("keyboard-device").value = profile.keyboard_device;
+    for (const bank of Object.keys(buttonBanks)) buttonBanks[bank] = {};
+    buttonBanks[profile.button_mode] = parsed.buttons;
+    knobs = parsed.knobs;
+    mode.value = profile.button_mode;
+    profileName.value = typeof profile.name === "string" ? profile.name.slice(0, 80) : "CTR2-MIDI";
+    renderKnobs();
+    renderButtons();
+    specialStatus.hidden = true;
+  }
+  byId("file").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      loadProfile(JSON.parse((await file.text()).replace(/^\uFEFF/, "")));
+      status.textContent = "Opened " + file.name + ".";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      event.target.value = "";
+    }
+  });
+  function currentProfile() {
+    const profile = {
+      version: 1, name: profileName.value.trim() || "CTR2-MIDI", button_mode: mode.value,
+      buttons: Object.fromEntries(Object.entries(buttonBanks[mode.value]).filter(([, value]) => value)),
+      knobs, keyboard: keyboardProfile(), keyboard_device: byId("keyboard-device").value
+    };
+    readProfile(profile);
+    return profile;
+  }
+
+  function download(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = make("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  byId("save").addEventListener("click", () => {
+    try {
+      const profile = currentProfile();
+      download(new Blob([JSON.stringify(profile, null, 2) + "\n"], {type: "application/json"}), "profile.json");
+      status.textContent = "Profile exported as profile.json.";
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+
+  function setupPdfExport(token) {
+    byId("print-tools").hidden = false;
+    const button = byId("save-pdf");
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      status.textContent = "Preparing the cheat sheet…";
+      try {
+        const profile = currentProfile();
+        const response = await fetch("/api/cheat-sheet", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-K4-Token": token},
+          body: JSON.stringify({profile, paper: byId("pdf-paper").value})
+        });
+        if (!response.ok) throw new Error((await response.json()).error || "The PDF could not be generated.");
+        const filename = (profile.name.replace(/[^\w .-]/g, "").trim() || "CTR2-MIDI") + " - Cheat Sheet.pdf";
+        download(await response.blob(), filename);
+        status.textContent = "Cheat sheet exported.";
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  function setupRadioManager(token) {
+    byId("radio").hidden = false;
+    const address = byId("radio-ip");
+    const password = byId("radio-password");
+    const message = byId("radio-message");
+    const summary = byId("radio-state");
+    const trust = byId("trust-host");
+    const actions = [...document.querySelectorAll("[data-radio]")];
+    const approvedKeys = new Map();
+    let pendingTrust;
+    let busy = false;
+    const activity = {
+      status: "Checking the K4…", read: "Loading the K4 profile…",
+      send: "Sending the profile…", install: "Installing the bridge…",
+      enable: "Starting the bridge…", disable: "Stopping the bridge…", uninstall: "Uninstalling the bridge…"
+    };
+
+    async function run(action) {
+      if (busy) return;
+      const ip = address.value.trim();
+      if (!ip) {
+        message.textContent = "Enter the K4's IP address.";
+        address.focus();
+        return;
+      }
+      busy = true;
+      actions.forEach((button) => { button.disabled = true; });
+      address.disabled = password.disabled = true;
+      trust.hidden = true;
+      message.textContent = activity[action];
+      try {
+        const payload = {action, ip, password: password.value, fingerprint: approvedKeys.get(ip) || ""};
+        if (action === "send" || action === "install") payload.profile = currentProfile();
+        const response = await fetch("/api/radio", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-K4-Token": token},
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (response.status === 409 && result.fingerprint) {
+          pendingTrust = {ip, action, fingerprint: result.fingerprint};
+          byId("fingerprint").textContent = result.fingerprint;
+          trust.hidden = false;
+        }
+        if (!response.ok) throw new Error(result.error || "The K4 did not respond.");
+        summary.textContent = result.installed
+          ? "Bridge installed · " + result.running + " · startup " + result.boot
+          : "Bridge not installed";
+        if (action === "read") loadProfile(result.profile);
+        message.textContent = result.message;
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        busy = false;
+        actions.forEach((button) => { button.disabled = false; });
+        address.disabled = password.disabled = false;
+      }
+    }
+
+    address.addEventListener("input", () => {
+      pendingTrust = undefined;
+      trust.hidden = true;
+      summary.textContent = "Status unknown";
+      message.textContent = "";
+    });
+    for (const button of actions) {
+      button.addEventListener("click", () => {
+        const action = button.dataset.radio;
+        if (action === "uninstall" && !window.confirm("Remove the bridge service and active profile from this K4?")) return;
+        void run(action);
+      });
+    }
+    byId("trust-radio").addEventListener("click", () => {
+      if (!pendingTrust || pendingTrust.ip !== address.value.trim()) return;
+      approvedKeys.set(pendingTrust.ip, pendingTrust.fingerprint);
+      const action = pendingTrust.action;
+      pendingTrust = undefined;
+      void run(action);
+    });
+  }
+
+  const managerToken = document.querySelector('meta[name="k4-manager-token"]');
+  if (managerToken) {
+    setupRadioManager(managerToken.content);
+    setupPdfExport(managerToken.content);
+  }
+  renderKnobs();
+  renderButtons();
+  renderKeys();
+</script>
+</html>

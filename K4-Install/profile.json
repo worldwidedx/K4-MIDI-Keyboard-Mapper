@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "name": "QK4 CAT test",
+  "button_mode": "extended",
+  "buttons": {
+    "1": "MD+;",
+    "2": "BN+;",
+    "3": "SW30;",
+    "4": "RT/;",
+    "5": "@SPAN-;",
+    "6": "VT/;",
+    "25": "MD-;",
+    "26": "BN-;",
+    "27": "SW62;",
+    "28": "FT/;",
+    "29": "@SPAN+;",
+    "30": "SW16;",
+    "48": "@ANTHEM;"
+  },
+  "knobs": {
+    "100": {
+      "format": "wheelA",
+      "ccw": "DN;",
+      "cw": "UP;"
+    },
+    "101": {
+      "format": "sliderA",
+      "ccw": "AG-;",
+      "cw": "AG+;"
+    },
+    "102": {
+      "format": "sliderA",
+      "ccw": "DNB;",
+      "cw": "UPB;"
+    },
+    "103": {
+      "format": "sliderA",
+      "ccw": "@BW-;",
+      "cw": "@BW+;"
+    },
+    "104": {
+      "format": "sliderA",
+      "ccw": "RT1;RD;",
+      "cw": "RT1;RU;"
+    },
+    "105": {
+      "format": "sliderA",
+      "ccw": "@NR-;",
+      "cw": "@NR+;"
+    },
+    "106": {
+      "format": "sliderA",
+      "ccw": "@PC-;",
+      "cw": "@PC+;"
+    },
+    "107": {
+      "format": "sliderA",
+      "ccw": "@KS-;",
+      "cw": "@KS+;"
+    }
+  },
+  "keyboard": {
+    "F1": {
+      "label": "20 m SSB overview",
+      "cat": "FA00014250000;MD2;#FRZ0;#DSM1;#HDSM1;#WFH050;#HWFH050;#WFC1;#HWFC1;#SPN100000;"
+    },
+    "F2": {
+      "label": "20 m FT8 window",
+      "cat": "FA00014074000;MD6;DT0;#FRZ0;#DSM1;#HDSM1;#WFH050;#HWFH050;#SPN12000;"
+    },
+    "F3": {
+      "label": "20 m CW window",
+      "cat": "FA00014060000;MD3;#FRZ0;#DSM1;#HDSM1;#WFH050;#HWFH050;#SPN10000;"
+    },
+    "F4": {
+      "label": "40 m SSB overview",
+      "cat": "FA00007185000;MD1;#FRZ0;#DSM1;#HDSM1;#WFH050;#HWFH050;#SPN100000;"
+    },
+    "F5": {
+      "label": "Zoom in (hold to repeat)",
+      "cat": "@ZOOM-;"
+    },
+    "F6": {
+      "label": "Zoom out (hold to repeat)",
+      "cat": "@ZOOM+;"
+    },
+    "F7": {
+      "label": "Spectrum only",
+      "cat": "#DSM0;#HDSM0;"
+    },
+    "F8": {
+      "label": "Add waterfall",
+      "cat": "#DSM1;#HDSM1;#WFH050;#HWFH050;"
+    },
+    "F9": {
+      "label": "Gray waterfall",
+      "cat": "#DSM1;#HDSM1;#WFH050;#HWFH050;#WFC0;#HWFC0;"
+    },
+    "F10": {
+      "label": "Color waterfall",
+      "cat": "#DSM1;#HDSM1;#WFH050;#HWFH050;#WFC1;#HWFC1;"
+    },
+    "F11": {
+      "label": "Freeze display",
+      "cat": "#FRZ1;"
+    },
+    "F12": {
+      "label": "Resume display",
+      "cat": "#FRZ0;"
+    },
+    "Ctrl+F1": {
+      "label": "Previous band",
+      "cat": "BN-;"
+    },
+    "Ctrl+F2": {
+      "label": "Next band",
+      "cat": "BN+;"
+    },
+    "Ctrl+F3": {
+      "label": "Previous mode",
+      "cat": "MD-;"
+    },
+    "Ctrl+F4": {
+      "label": "Next mode",
+      "cat": "MD+;"
+    },
+    "Ctrl+F5": {
+      "label": "Center panadapter on VFO A",
+      "cat": "FC;"
+    },
+    "Ctrl+F6": {
+      "label": "Toggle tuning rate",
+      "cat": "VT/;"
+    },
+    "Ctrl+F7": {
+      "label": "Toggle noise blanker",
+      "cat": "NB/;"
+    },
+    "Ctrl+F8": {
+      "label": "Toggle noise reduction",
+      "cat": "SW62;"
+    },
+    "Ctrl+F9": {
+      "label": "Toggle RIT",
+      "cat": "RT/;"
+    },
+    "Ctrl+F10": {
+      "label": "Clear RIT/XIT offset",
+      "cat": "RC;"
+    },
+    "Ctrl+F11": {
+      "label": "Toggle split",
+      "cat": "FT/;"
+    },
+    "Ctrl+F12": {
+      "label": "Swap VFO A/B frequencies",
+      "cat": "AB2;"
+    },
+    "Ctrl+P": {
+      "label": "Toggle transmit / receive (PTT)",
+      "cat": "SW30;"
+    }
+  }
+}

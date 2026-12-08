@@ -1,0 +1,11 @@
+[Unit]
+Description=K4 MIDI and keyboard CAT bridge
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/env python3 -u /opt/ctr2-midi-bridge/bridge.py /opt/ctr2-midi-bridge/profile.json
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

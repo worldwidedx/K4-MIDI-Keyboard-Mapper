@@ -1,0 +1,12 @@
+[Unit]
+Description=K4 MIDI and keyboard mapper
+
+[Service]
+ExecStart=/usr/bin/python3 -B -u %h/current/bridge.py /opt/k4-user-mapper/state/profile.json
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

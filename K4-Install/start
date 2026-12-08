@@ -1,0 +1,17 @@
+#!/bin/bash
+set -eu -o pipefail
+cd -- "$(dirname -- "$0")"
+if ! log=$(mktemp "./install-$(date +%Y%m%d-%H%M%S)-XXXXXX.log" 2>/dev/null); then
+    log=$(mktemp /tmp/k4-install-XXXXXX.log)
+fi
+log=$(realpath "$log")
+echo "Saving installer output to $log"
+if python3 -B select_devices.py "$@" --no-reboot 2>&1 | tee "$log"; then
+    echo "Installation completed. Review the messages above or read $log."
+else
+    echo "Installer stopped. The rescue console will stay open. Read $log."
+    exit 1
+fi
+for arg in "$@"; do [[ $arg != --no-reboot ]] || exit 0; done
+read -r -p "Press Enter to reboot, or type stay to keep this console open: " answer
+[[ -n $answer ]] || systemctl reboot

@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.pem
+!update-public.pem
+*.key
+*.img
+*.iso
+*.qcow2
+*.log
