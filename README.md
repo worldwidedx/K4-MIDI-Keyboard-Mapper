@@ -1,8 +1,13 @@
 # K4 MIDI and Keyboard Mapper
 
-Control an Elecraft K4 with a CTR2-MIDI controller and a USB keyboard. CTR2-Midi is demonstrated here, but any MIDI controller could be used with some simple edits to the mapping browser app. The bridge reads MIDI and keyboard events and sends the mapped CAT commands to the radio on loopback port 9200. The included browser app edits both sets of mappings. After the one-time installation, the owner can update mappings or install a publisher-signed software release through the front USB port.
+Control an Elecraft K4 with a CTR2-MIDI controller and a USB keyboard. The running bridge is currently hard-coded to find the CTR2-MIDI by its ALSA port name, which must contain `XIAO_ESP32S3`. Selecting another controller in the installer grants access to that device, but the bridge still looks for this name. The bridge reads MIDI and keyboard events and sends the mapped CAT commands to the radio on loopback port 9200. The included browser app edits both sets of mappings. After the one-time installation, the owner can update mappings or install a publisher-signed software release through the front USB port.
 
 **Compatibility:** This installer targets the Elecraft K4 radio. It checks for an ext4 root partition and the expected K4 system files. General compatibility with other K4 disks than the owner's has not been established, but should be doable. 
+
+### Adapting the source for another MIDI controller
+
+- **Device detection.** Extend the installer to save the selected controller's USB vendor ID, product ID, serial number (when available), and MIDI interface. Have the bridge resolve that identity to the current ALSA port at startup and on reconnect. This lets the owner move the controller between USB ports. If two identical devices have no serial number, let the owner choose a physical port to distinguish them. [Installer device selection](K4-Install/devices.py) | [Bridge port discovery](K4-Install/bridge.py)
+- **Button and knob mappings.** The bridge currently accepts channel 1 and expects CTR2-specific note and control-change numbers. A programmable controller can send those same messages once detection is adapted. For controllers with fixed assignments, extend the profile and bridge decoder to accept each control's channel, message type, and number, then expose those fields in the editor. Keep the installer and publisher copies of the bridge in sync. [Bridge decoder](K4-Install/bridge.py) | [Mapping editor](K4-Install/editor.html) | [Publisher bridge](K4-Publisher/bridge.py)
 
 ## 1. Make the bootable installer USB
 
